@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import './App.css';
 
@@ -10,38 +10,16 @@ import Header from './components/Layout/Header';
 // Page Components
 import Dashboard from './pages/Dashboard';
 import Analysis from './pages/Analysis';
-import Reports from './pages/Reports';  
+import AnalysisDetail from './pages/AnalysisDetail';
+import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 
 // Alert System
 import AlertNotification, { useAlerts } from './components/Alerts/AlertNotification';
 
 function App() {
-  const [activeItem, setActiveItem] = useState('dashboard');
-  const [currentPage, setCurrentPage] = useState('Dashboard');
-  const [selectedAP, setSelectedAP] = useState(null);
-  
   // Alert system
   const { alerts, removeAlert } = useAlerts();
-
-  const handleNavigation = (itemId, path, data = null) => {
-    setActiveItem(itemId);
-    
-    // Set page title based on navigation
-    const pageTitles = {
-      'dashboard': 'Dashboard',
-      'analysis': 'Access Point Analysis',
-      'reports': 'Scan Reports',
-      'settings': 'Settings'
-    };
-    
-    setCurrentPage(pageTitles[itemId] || 'Dashboard');
-    
-    // Store selected AP data for analysis page
-    if (data) {
-      setSelectedAP(data);
-    }
-  };
 
   const handleAlertViewDetails = (alert) => {
     // Convert alert to AP format and navigate to analysis
@@ -60,55 +38,42 @@ function App() {
       lastSeen: new Date().toISOString()
     };
     
-    handleNavigation('analysis', '/analysis', apData);
+    // Navigate to analysis detail
+    window.location.href = `/analysis/${apData.id}`;
   };
 
   return (
     <div className="App min-h-screen bg-slate-900">
-      <BrowserRouter>
+      <Router>
         {/* Sidebar */}
-        <Sidebar 
-          activeItem={activeItem} 
-          onItemClick={handleNavigation}
-        />
+        <Sidebar />
         
         {/* Main Content */}
         <div className="flex-1">
           {/* Header */}
-          <Header 
-            currentPage={currentPage}
-            hasAlerts={alerts.length > 0}
-          />
+          <Header hasAlerts={alerts.length > 0} />
           
           {/* Main Content Area */}
           <main className="ml-64">
             <Routes>
-              <Route 
-                path="/" 
-                element={
-                  <Dashboard onNavigate={handleNavigation} />
-                } 
-              />
-              <Route 
-                path="/analysis" 
-                element={
-                  <Analysis 
-                    selectedAP={selectedAP}
-                    onNavigate={handleNavigation}
-                  />
-                } 
-              />
-              <Route 
-                path="/analysis/:id" 
-                element={
-                  <Analysis 
-                    selectedAP={selectedAP}
-                    onNavigate={handleNavigation}
-                  />
-                } 
-              />
+              {/* Default redirect to dashboard */}
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              
+              {/* Dashboard Page */}
+              <Route path="/dashboard" element={<Dashboard />} />
+              
+              {/* Analysis Pages */}
+              <Route path="/analysis" element={<Analysis />} />
+              <Route path="/analysis/:networkId" element={<AnalysisDetail />} />
+              
+              {/* Reports Page */}
               <Route path="/reports" element={<Reports />} />
+              
+              {/* Settings Page */}
               <Route path="/settings" element={<Settings />} />
+              
+              {/* Catch all - redirect to dashboard */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </main>
         </div>
@@ -123,7 +88,7 @@ function App() {
           />
         ))}
 
-        {/* Global Loading Overlay (if needed) */}
+        {/* Global Background Effects */}
         <motion.div
           className="fixed inset-0 pointer-events-none z-0"
           initial={{ opacity: 0 }}
@@ -155,7 +120,7 @@ function App() {
             />
           </div>
         </motion.div>
-      </BrowserRouter>
+      </Router>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import StatsCards from '../components/Dashboard/StatsCards';
 import NeonCharts from '../components/Dashboard/NeonCharts';
 import APTable from '../components/Dashboard/APTable';
 import { mockAccessPoints, getStatusCounts, mockSignalData, mockVendorData } from '../mock';
 
-const Dashboard = ({ onNavigate }) => {
+const Dashboard = () => {
+  const navigate = useNavigate();
   const [accessPoints, setAccessPoints] = useState(mockAccessPoints);
   const [stats, setStats] = useState(getStatusCounts());
   const [isScanning, setIsScanning] = useState(false);
@@ -38,7 +40,8 @@ const Dashboard = ({ onNavigate }) => {
   };
 
   const handleAPClick = (ap) => {
-    onNavigate('analysis', `/analysis/${ap.id}`, ap);
+    // Navigate to analysis detail page with the specific network ID
+    navigate(`/analysis/${ap.id}`);
   };
 
   // Prepare chart data

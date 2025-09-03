@@ -1,8 +1,31 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useLocation } from 'react-router-dom';
 import { Bell, User, Wifi, AlertTriangle } from 'lucide-react';
 
-const Header = ({ currentPage, hasAlerts = true }) => {
+const Header = ({ hasAlerts = true }) => {
+  const location = useLocation();
+  
+  const getPageTitle = (pathname) => {
+    if (pathname === '/dashboard') return 'Dashboard';
+    if (pathname.startsWith('/analysis/')) return 'Access Point Analysis';
+    if (pathname === '/analysis') return 'Network Analysis';
+    if (pathname === '/reports') return 'Scan Reports';
+    if (pathname === '/settings') return 'Settings';
+    return 'Dashboard';
+  };
+
+  const getPageDescription = (pathname) => {
+    if (pathname === '/dashboard') return 'Real-time Wi-Fi security monitoring';
+    if (pathname.startsWith('/analysis')) return 'Detailed network security analysis';
+    if (pathname === '/reports') return 'Historical scan reports and trends';
+    if (pathname === '/settings') return 'System configuration and preferences';
+    return 'Real-time Wi-Fi security monitoring';
+  };
+
+  const currentPage = getPageTitle(location.pathname);
+  const pageDescription = getPageDescription(location.pathname);
+
   return (
     <motion.header 
       className="bg-slate-900/90 backdrop-blur-sm border-b border-blue-500/30 px-6 py-4 ml-64"
@@ -27,7 +50,7 @@ const Header = ({ currentPage, hasAlerts = true }) => {
               {currentPage}
             </h2>
             <p className="text-sm text-blue-300">
-              Real-time Wi-Fi security monitoring
+              {pageDescription}
             </p>
           </div>
         </div>

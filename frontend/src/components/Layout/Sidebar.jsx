@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useLocation, Link } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Search, 
@@ -10,16 +11,28 @@ import {
 } from 'lucide-react';
 
 const sidebarItems = [
-  { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/' },
+  { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
   { id: 'analysis', icon: Search, label: 'Analysis', path: '/analysis' },
   { id: 'reports', icon: FileText, label: 'Reports', path: '/reports' },
   { id: 'settings', icon: Settings, label: 'Settings', path: '/settings' }
 ];
 
-const Sidebar = ({ activeItem, onItemClick }) => {
+const Sidebar = () => {
+  const location = useLocation();
+  
+  const getActiveItem = (path) => {
+    if (path.startsWith('/analysis')) return 'analysis';
+    if (path === '/dashboard') return 'dashboard';
+    if (path === '/reports') return 'reports';
+    if (path === '/settings') return 'settings';
+    return 'dashboard';
+  };
+
+  const activeItem = getActiveItem(location.pathname);
+
   return (
     <motion.div 
-      className="bg-slate-900 w-64 h-screen fixed left-0 top-0 border-r border-blue-500/30 shadow-2xl"
+      className="bg-slate-900 w-64 h-screen fixed left-0 top-0 border-r border-blue-500/30 shadow-2xl z-50"
       initial={{ x: -250 }}
       animate={{ x: 0 }}
       transition={{ duration: 0.3 }}
@@ -65,9 +78,9 @@ const Sidebar = ({ activeItem, onItemClick }) => {
               whileHover={{ x: 5 }}
               whileTap={{ scale: 0.95 }}
             >
-              <button
-                onClick={() => onItemClick(item.id, item.path)}
-                className={`w-full flex items-center space-x-3 px-6 py-4 text-left transition-all duration-300 ${
+              <Link
+                to={item.path}
+                className={`w-full flex items-center space-x-3 px-6 py-4 text-left transition-all duration-300 block ${
                   isActive 
                     ? 'bg-blue-500/20 border-r-2 border-blue-400 text-blue-300' 
                     : 'text-gray-300 hover:text-blue-300 hover:bg-blue-500/10'
@@ -89,7 +102,7 @@ const Sidebar = ({ activeItem, onItemClick }) => {
                     }}
                   />
                 )}
-              </button>
+              </Link>
             </motion.div>
           );
         })}

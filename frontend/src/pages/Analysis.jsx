@@ -1,34 +1,40 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Shield, AlertTriangle, Eye, Download, Activity } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { mockAnomalyData } from '../mock';
+import { useNavigate } from 'react-router-dom';
+import { Search, Filter, Eye, Shield, AlertTriangle } from 'lucide-react';
+import { mockAccessPoints } from '../mock';
 
-const Analysis = ({ selectedAP, onNavigate }) => {
-  if (!selectedAP) {
-    // Default AP if none selected
-    selectedAP = {
-      id: 1,
-      ssid: "Sample_Network",
-      bssid: "AA:BB:CC:DD:EE:01",
-      vendor: "Unknown",
-      signalStrength: -55,
-      encryption: "WPA2",
-      status: "Suspicious",
-      beaconInterval: 100,
-      probeRequests: 45,
-      anomalyScore: 0.67,
-      firstSeen: "2025-01-15T10:30:00Z",
-      lastSeen: "2025-01-15T11:45:00Z"
-    };
-  }
+const Analysis = () => {
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [sortBy, setSortBy] = useState('anomalyScore');
+
+  // Get networks from Dashboard scan results (same data)
+  const scanResults = mockAccessPoints;
+
+  // Filter and sort networks
+  const filteredNetworks = scanResults
+    .filter(ap => {
+      const matchesSearch = ap.ssid.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           ap.bssid.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                           ap.vendor.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesFilter = filterStatus === 'all' || ap.status.toLowerCase() === filterStatus;
+      return matchesSearch && matchesFilter;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'anomalyScore') return b.anomalyScore - a.anomalyScore;
+      if (sortBy === 'signalStrength') return b.signalStrength - a.signalStrength;
+      if (sortBy === 'ssid') return a.ssid.localeCompare(b.ssid);
+      return 0;
+    });
 
   const getStatusColor = (status) => {
     switch (status.toLowerCase()) {
-      case 'safe': return { color: '#22C55E', glow: '#4ADE80', bg: 'from-green-500/20 to-green-600/20' };
-      case 'suspicious': return { color: '#FACC15', glow: '#FDE047', bg: 'from-yellow-500/20 to-yellow-600/20' };
-      case 'rogue': return { color: '#EF4444', glow: '#F87171', bg: 'from-red-500/20 to-red-600/20' };
-      default: return { color: '#3B82F6', glow: '#60A5FA', bg: 'from-blue-500/20 to-blue-600/20' };
+      case 'safe': return { color: '#22C55E', glow: '#4ADE80', bg: 'bg-green-500/20', border: 'border-green-500/30' };
+      case 'suspicious': return { color: '#FACC15', glow: '#FDE047', bg: 'bg-yellow-500/20', border: 'border-yellow-500/30' };
+      case 'rogue': return { color: '#EF4444', glow: '#F87171', bg: 'bg-red-500/20', border: 'border-red-500/30' };
+      default: return { color: '#3B82F6', glow: '#60A5FA', bg: 'bg-blue-500/20', border: 'border-blue-500/30' };
     }
   };
 
@@ -37,34 +43,18 @@ const Analysis = ({ selectedAP, onNavigate }) => {
       case 'safe': return Shield;
       case 'suspicious': return Eye;
       case 'rogue': return AlertTriangle;
-      default: return Activity;
+      default: return Shield;
     }
   };
 
-  const statusColors = getStatusColor(selectedAP.status);
-  const StatusIcon = getStatusIcon(selectedAP.status);
+  const handleNetworkClick = (network) => {
+    navigate(`/analysis/${network.id}`);
+  };
 
-  const riskLevel = selectedAP.anomalyScore * 100;
-  const riskDescription = riskLevel < 30 ? 'Low Risk' : riskLevel < 70 ? 'Medium Risk' : 'High Risk';
-
-  const handleExport = () => {
-    // Simulate export functionality
-    const reportData = {
-      timestamp: new Date().toISOString(),
-      ap: selectedAP,
-      analysis: {
-        riskLevel: riskLevel,
-        recommendation: selectedAP.status === 'Rogue' ? 'Block immediately' : 'Monitor closely'
-      }
-    };
-    
-    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `wifi-analysis-${selectedAP.ssid}-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const getRiskLevel = (score) => {
+    if (score < 0.3) return { level: 'Low', color: '#22C55E' };
+    if (score < 0.7) return { level: 'Medium', color: '#FACC15' };
+    return { level: 'High', color: '#EF4444' };
   };
 
   return (
@@ -82,7 +72,7 @@ const Analysis = ({ selectedAP, onNavigate }) => {
         <div 
           className="absolute top-1/3 right-1/3 w-96 h-96 rounded-full opacity-10"
           style={{
-            background: `radial-gradient(circle, ${statusColors.color} 0%, transparent 70%)`,
+            background: 'radial-gradient(circle, #3B82F6 0%, transparent 70%)',
             filter: 'blur(40px)'
           }}
         />
@@ -90,289 +80,203 @@ const Analysis = ({ selectedAP, onNavigate }) => {
 
       <div className="relative z-10">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center space-x-4">
-            <motion.button
-              className="p-2 rounded-lg bg-slate-800/50 border border-blue-500/30 text-blue-400 hover:bg-blue-500/10 transition-all duration-300"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => onNavigate('dashboard', '/')}
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </motion.button>
-            <div>
-              <h1 className="text-3xl font-bold text-white">Access Point Analysis</h1>
-              <p className="text-blue-300">Detailed security assessment</p>
-            </div>
-          </div>
-          
-          <motion.button
-            className="flex items-center space-x-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg font-medium transition-all duration-300"
-            style={{
-              boxShadow: '0 4px 20px rgba(59, 130, 246, 0.4)'
-            }}
-            whileHover={{ 
-              scale: 1.05,
-              boxShadow: '0 6px 30px rgba(59, 130, 246, 0.6)'
-            }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleExport}
+        <div className="mb-8">
+          <motion.h1 
+            className="text-3xl font-bold text-white mb-2"
+            initial={{ x: -50, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
           >
-            <Download className="w-4 h-4" />
-            <span>Export Report</span>
-          </motion.button>
+            Network Analysis Center
+          </motion.h1>
+          <p className="text-blue-300">
+            Detailed analysis of scanned networks from Dashboard results
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-          {/* Main AP Info */}
-          <motion.div
-            className={`xl:col-span-2 bg-gradient-to-br ${statusColors.bg} backdrop-blur-sm rounded-xl p-6 border border-opacity-30`}
-            style={{
-              borderColor: statusColors.color,
-              boxShadow: `0 8px 32px rgba(${statusColors.color === '#22C55E' ? '34, 197, 94' : 
-                          statusColors.color === '#FACC15' ? '250, 204, 21' : 
-                          statusColors.color === '#EF4444' ? '239, 68, 68' : '59, 130, 246'}, 0.25)`
-            }}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div className="flex items-start justify-between mb-6">
-              <div className="flex items-center space-x-4">
-                <div 
-                  className="p-4 rounded-xl"
-                  style={{
-                    backgroundColor: `${statusColors.color}30`,
-                    border: `2px solid ${statusColors.color}50`
-                  }}
-                >
-                  <StatusIcon 
-                    className="w-8 h-8" 
-                    style={{ 
-                      color: statusColors.color,
-                      filter: `drop-shadow(0 0 8px ${statusColors.glow})`
-                    }} 
-                  />
-                </div>
-                <div>
-                  <h2 className="text-2xl font-bold text-white mb-1">{selectedAP.ssid}</h2>
-                  <p className="text-gray-300 font-mono text-sm">{selectedAP.bssid}</p>
-                </div>
-              </div>
-              
+        {/* Controls */}
+        <div className="flex flex-col md:flex-row gap-4 mb-8">
+          {/* Search */}
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search networks..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-slate-800/50 border border-blue-500/30 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500/50 transition-all duration-300"
+            />
+          </div>
+
+          {/* Filter */}
+          <div className="flex items-center space-x-2">
+            <Filter className="w-4 h-4 text-gray-400" />
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="bg-slate-800/50 border border-blue-500/30 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500/50"
+            >
+              <option value="all">All Status</option>
+              <option value="safe">Safe</option>
+              <option value="suspicious">Suspicious</option>
+              <option value="rogue">Rogue</option>
+            </select>
+          </div>
+
+          {/* Sort */}
+          <div className="flex items-center space-x-2">
+            <span className="text-gray-400 text-sm">Sort by:</span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="bg-slate-800/50 border border-blue-500/30 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-blue-500/50"
+            >
+              <option value="anomalyScore">Risk Score</option>
+              <option value="signalStrength">Signal Strength</option>
+              <option value="ssid">Network Name</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Network Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredNetworks.map((network, index) => {
+            const statusColors = getStatusColor(network.status);
+            const StatusIcon = getStatusIcon(network.status);
+            const riskLevel = getRiskLevel(network.anomalyScore);
+
+            return (
               <motion.div
-                className="text-right"
-                animate={{ 
-                  textShadow: [`0 0 10px ${statusColors.glow}60`, `0 0 20px ${statusColors.glow}80`, `0 0 10px ${statusColors.glow}60`]
+                key={network.id}
+                className={`bg-slate-900/50 backdrop-blur-sm rounded-xl border cursor-pointer overflow-hidden ${statusColors.border}`}
+                style={{
+                  boxShadow: `0 8px 32px ${statusColors.color}25`
                 }}
-                transition={{ duration: 2, repeat: Infinity }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+                whileHover={{
+                  scale: 1.02,
+                  boxShadow: `0 12px 48px ${statusColors.color}40`
+                }}
+                onClick={() => handleNetworkClick(network)}
               >
-                <div 
-                  className="text-3xl font-bold mb-1"
-                  style={{ color: statusColors.color }}
-                >
-                  {selectedAP.status.toUpperCase()}
-                </div>
-                <div className="text-sm text-gray-300">{riskDescription}</div>
-              </motion.div>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              {[
-                { label: 'Vendor', value: selectedAP.vendor },
-                { label: 'Encryption', value: selectedAP.encryption },
-                { label: 'Signal Strength', value: `${selectedAP.signalStrength} dBm` },
-                { label: 'Beacon Interval', value: `${selectedAP.beaconInterval} ms` }
-              ].map((item, index) => (
-                <motion.div
-                  key={item.label}
-                  className="bg-slate-800/50 rounded-lg p-4 border border-slate-700"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.3, delay: index * 0.1 }}
-                >
-                  <div className="text-sm text-gray-400 mb-1">{item.label}</div>
-                  <div className="text-lg font-semibold text-white">{item.value}</div>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* Anomaly Score Chart */}
-            <div className="bg-slate-800/30 rounded-lg p-4">
-              <h3 className="text-lg font-semibold text-white mb-4">Anomaly Score Timeline</h3>
-              <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={mockAnomalyData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                  <XAxis dataKey="time" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#1e293b',
-                      border: `1px solid ${statusColors.color}`,
-                      borderRadius: '8px',
-                      color: '#fff'
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="score"
-                    stroke={statusColors.color}
-                    strokeWidth={3}
-                    dot={{ 
-                      fill: statusColors.glow, 
-                      strokeWidth: 2, 
-                      r: 4,
-                      filter: `drop-shadow(0 0 6px ${statusColors.glow})`
-                    }}
-                    filter={`drop-shadow(0 0 4px ${statusColors.color}50)`}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-
-          {/* Risk Assessment Panel */}
-          <motion.div
-            className="space-y-6"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            {/* Risk Level Indicator */}
-            <div className="bg-slate-900/50 backdrop-blur-sm rounded-xl p-6 border border-blue-500/30">
-              <h3 className="text-lg font-semibold text-white mb-4 text-center">Risk Assessment</h3>
-              
-              <div className="relative w-32 h-32 mx-auto mb-4">
-                <svg className="w-32 h-32 transform -rotate-90" viewBox="0 0 120 120">
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r="54"
-                    stroke="#1e293b"
-                    strokeWidth="8"
-                    fill="none"
-                  />
-                  <motion.circle
-                    cx="60"
-                    cy="60"
-                    r="54"
-                    stroke={statusColors.color}
-                    strokeWidth="8"
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeDasharray={`${2 * Math.PI * 54}`}
-                    strokeDashoffset={`${2 * Math.PI * 54 * (1 - riskLevel / 100)}`}
-                    initial={{ strokeDashoffset: 2 * Math.PI * 54 }}
-                    animate={{ strokeDashoffset: 2 * Math.PI * 54 * (1 - riskLevel / 100) }}
-                    transition={{ duration: 1.5, ease: "easeOut" }}
-                    style={{
-                      filter: `drop-shadow(0 0 8px ${statusColors.glow})`
-                    }}
-                  />
-                </svg>
-                <div 
-                  className="absolute inset-0 flex items-center justify-center text-2xl font-bold"
-                  style={{ 
-                    color: statusColors.color,
-                    textShadow: `0 0 10px ${statusColors.glow}60`
-                  }}
-                >
-                  {Math.round(riskLevel)}%
-                </div>
-              </div>
-              
-              <div className="text-center">
-                <div 
-                  className="text-lg font-semibold mb-2"
-                  style={{ color: statusColors.color }}
-                >
-                  {riskDescription}
-                </div>
-                <div className="text-sm text-gray-400">
-                  Based on ML anomaly detection
-                </div>
-              </div>
-            </div>
-
-            {/* Detection Details */}
-            <div className="bg-slate-900/50 backdrop-blur-sm rounded-xl p-6 border border-blue-500/30">
-              <h3 className="text-lg font-semibold text-white mb-4">Detection Details</h3>
-              
-              <div className="space-y-3">
-                {[
-                  { label: 'Probe Requests', value: selectedAP.probeRequests, normal: '< 50', status: selectedAP.probeRequests > 50 ? 'warning' : 'normal' },
-                  { label: 'Beacon Interval', value: `${selectedAP.beaconInterval}ms`, normal: '100ms', status: selectedAP.beaconInterval !== 100 ? 'warning' : 'normal' },
-                  { label: 'First Seen', value: new Date(selectedAP.firstSeen).toLocaleTimeString(), normal: '-', status: 'normal' },
-                  { label: 'Last Activity', value: new Date(selectedAP.lastSeen).toLocaleTimeString(), normal: '-', status: 'normal' }
-                ].map((item, index) => (
-                  <div key={item.label} className="flex justify-between items-center py-2 border-b border-slate-700 last:border-b-0">
-                    <div>
-                      <div className="text-sm font-medium text-white">{item.label}</div>
-                      <div className="text-xs text-gray-400">Normal: {item.normal}</div>
+                {/* Header */}
+                <div className={`p-4 ${statusColors.bg} border-b ${statusColors.border}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center space-x-2">
+                      <StatusIcon 
+                        className="w-5 h-5" 
+                        style={{ 
+                          color: statusColors.color,
+                          filter: `drop-shadow(0 0 6px ${statusColors.glow})`
+                        }} 
+                      />
+                      <span 
+                        className="font-semibold"
+                        style={{ 
+                          color: statusColors.color,
+                          textShadow: `0 0 8px ${statusColors.glow}60`
+                        }}
+                      >
+                        {network.status}
+                      </span>
                     </div>
                     <div 
-                      className={`text-sm font-semibold ${
-                        item.status === 'warning' ? 'text-yellow-400' : 'text-green-400'
-                      }`}
+                      className="text-sm font-bold"
+                      style={{ color: riskLevel.color }}
                     >
-                      {item.value}
+                      {riskLevel.level} Risk
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
+                  
+                  <h3 className="text-lg font-bold text-white mb-1">{network.ssid}</h3>
+                  <p className="text-sm text-gray-300 font-mono">{network.bssid}</p>
+                </div>
 
-            {/* Recommendations */}
-            <div className="bg-slate-900/50 backdrop-blur-sm rounded-xl p-6 border border-yellow-500/30">
-              <h3 className="text-lg font-semibold text-white mb-4">Recommendations</h3>
-              
-              <div className="space-y-3 text-sm">
-                {selectedAP.status === 'Rogue' ? (
-                  <>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-red-400 mt-2 flex-shrink-0" />
-                      <span className="text-red-300">Block this access point immediately</span>
+                {/* Content */}
+                <div className="p-4">
+                  <div className="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <div className="text-xs text-gray-400 mb-1">Vendor</div>
+                      <div className="text-sm text-white font-medium">{network.vendor}</div>
                     </div>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-red-400 mt-2 flex-shrink-0" />
-                      <span className="text-red-300">Investigate potential security breach</span>
+                    <div>
+                      <div className="text-xs text-gray-400 mb-1">Encryption</div>
+                      <div className="text-sm text-white font-medium">{network.encryption}</div>
                     </div>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-yellow-400 mt-2 flex-shrink-0" />
-                      <span className="text-yellow-300">Notify network administrators</span>
+                    <div>
+                      <div className="text-xs text-gray-400 mb-1">Signal</div>
+                      <div className="text-sm text-white font-medium">{network.signalStrength} dBm</div>
                     </div>
-                  </>
-                ) : selectedAP.status === 'Suspicious' ? (
-                  <>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-yellow-400 mt-2 flex-shrink-0" />
-                      <span className="text-yellow-300">Continue monitoring this network</span>
+                    <div>
+                      <div className="text-xs text-gray-400 mb-1">Beacon Interval</div>
+                      <div className="text-sm text-white font-medium">{network.beaconInterval}ms</div>
                     </div>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-yellow-400 mt-2 flex-shrink-0" />
-                      <span className="text-yellow-300">Verify legitimate ownership</span>
+                  </div>
+
+                  {/* Risk Score Bar */}
+                  <div className="mb-4">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-xs text-gray-400">Anomaly Score</span>
+                      <span 
+                        className="text-sm font-bold"
+                        style={{ color: statusColors.color }}
+                      >
+                        {Math.round(network.anomalyScore * 100)}%
+                      </span>
                     </div>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-blue-400 mt-2 flex-shrink-0" />
-                      <span className="text-blue-300">Consider adding to whitelist if verified</span>
+                    <div className="w-full bg-slate-700 rounded-full h-2">
+                      <motion.div
+                        className="h-full rounded-full"
+                        style={{
+                          backgroundColor: statusColors.color,
+                          boxShadow: `0 0 8px ${statusColors.glow}`
+                        }}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${network.anomalyScore * 100}%` }}
+                        transition={{ duration: 1, delay: index * 0.1 }}
+                      />
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-green-400 mt-2 flex-shrink-0" />
-                      <span className="text-green-300">Network appears legitimate</span>
+                  </div>
+
+                  {/* AI Results */}
+                  <div className="bg-slate-800/30 rounded-lg p-3">
+                    <div className="text-xs text-gray-400 mb-2">AI Detection Results</div>
+                    <div className="text-sm text-white">
+                      <div>Probe Requests: <span className="font-medium">{network.probeRequests}</span></div>
+                      <div>ML Classification: <span className="font-medium">KNN + Isolation Forest</span></div>
                     </div>
-                    <div className="flex items-start space-x-2">
-                      <div className="w-2 h-2 rounded-full bg-green-400 mt-2 flex-shrink-0" />
-                      <span className="text-green-300">Continue routine monitoring</span>
-                    </div>
-                  </>
-                )}
-              </div>
+                  </div>
+                </div>
+
+                {/* Footer */}
+                <div className="px-4 pb-4">
+                  <motion.button
+                    className="w-full flex items-center justify-center space-x-2 py-2 bg-blue-600/20 border border-blue-500/30 text-blue-300 rounded-lg text-sm font-medium hover:bg-blue-600/30 transition-all duration-300"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>View Detailed Analysis</span>
+                  </motion.button>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+
+        {filteredNetworks.length === 0 && (
+          <motion.div
+            className="text-center py-12"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
+            <div className="text-gray-400 text-lg">No networks found</div>
+            <div className="text-gray-500 text-sm mt-2">
+              Try adjusting your search or filter criteria
             </div>
           </motion.div>
-        </div>
+        )}
       </div>
     </motion.div>
   );
