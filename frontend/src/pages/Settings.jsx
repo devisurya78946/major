@@ -383,7 +383,7 @@ const Settings = () => {
             
             <div className="bg-slate-800/30 rounded-lg p-4">
               <div className="text-2xl font-bold text-green-400 mb-2">Response Time</div>
-              <div className="text-sm text-gray-400">< 500ms</div>
+              <div className="text-sm text-gray-400">&lt; 500ms</div>
             </div>
           </div>
         </motion.div>
